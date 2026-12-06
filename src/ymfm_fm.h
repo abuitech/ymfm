@@ -420,6 +420,9 @@ public:
 	// when set, clock() only advances channels found active by the last prepare sweep (opt-in speed-up)
 	void set_skip_inactive(bool skip) { m_skip_inactive = skip; }
 
+	// mask of channels found active by the last prepare sweep (for diagnostics)
+	uint32_t active_channels() const { return m_active_channels; }
+
 	// simple getters for debugging
 	fm_channel<RegisterType> *debug_channel(uint32_t index) const { return m_channel[index].get(); }
 	fm_operator<RegisterType> *debug_operator(uint32_t index) const { return m_operator[index].get(); }

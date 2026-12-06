@@ -769,6 +769,10 @@ public:
 	// opt-in speed-up : only clock FM/PCM channels that are active (silent ones are skipped)
 	void set_skip_inactive(bool skip) { m_fm.set_skip_inactive(skip); m_pcm.set_skip_inactive(skip); }
 
+	// diagnostics : masks of active FM / PCM channels
+	uint32_t dbg_fm_active() const { return m_fm.active_channels(); }
+	uint32_t dbg_pcm_active() const { return m_pcm.active_channels(); }
+
 	// read access
 	uint8_t read_status();
 	uint8_t read_data_pcm();
