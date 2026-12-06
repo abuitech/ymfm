@@ -766,6 +766,9 @@ public:
 	uint32_t sample_rate(uint32_t input_clock) const { return input_clock / 768; }
 	void invalidate_caches() { m_fm.invalidate_caches(); }
 
+	// opt-in speed-up : only clock FM/PCM channels that are active (silent ones are skipped)
+	void set_skip_inactive(bool skip) { m_fm.set_skip_inactive(skip); m_pcm.set_skip_inactive(skip); }
+
 	// read access
 	uint8_t read_status();
 	uint8_t read_data_pcm();
