@@ -331,13 +331,17 @@ public:
 	// return a reference to our registers
 	pcm_registers &regs() { return m_regs; }
 
+	// when set, clock()/output() only touch channels found active by the last prepare sweep (opt-in speed-up)
+	void set_skip_inactive(bool skip) { m_skip_inactive = skip; }
+
 private:
 	// internal state
 	ymfm_interface &m_intf;                           // reference to the interface
 	uint32_t m_env_counter;                           // envelope counter
 	uint32_t m_modified_channels;                     // bitmask of modified channels
 	uint32_t m_active_channels;                       // bitmask of active channels
-	uint32_t m_prepare_count;                         // counter to do periodic prepare sweeps
+	uint32_t m_prepare_count{0};                      // counter to do periodic prepare sweeps
+	bool m_skip_inactive{false};                      // skip inactive channels (opt-in)
 	std::unique_ptr<pcm_channel> m_channel[CHANNELS]; // array of channels
 	pcm_registers m_regs;                             // registers
 };
