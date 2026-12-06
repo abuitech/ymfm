@@ -334,6 +334,9 @@ public:
 	// when set, clock()/output() only touch channels found active by the last prepare sweep (opt-in speed-up)
 	void set_skip_inactive(bool skip) { m_skip_inactive = skip; }
 
+	// mask of channels found active by the last prepare sweep (for diagnostics)
+	uint32_t active_channels() const { return m_active_channels; }
+
 private:
 	// internal state
 	ymfm_interface &m_intf;                           // reference to the interface
