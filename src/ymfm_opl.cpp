@@ -1649,6 +1649,7 @@ void ymf289b::generate(output_data *output, uint32_t numsamples)
 
 ymf278b::ymf278b(ymfm_interface &intf) :
 	m_address(0),
+	m_pcm_address(0),
 	m_fm_pos(0),
 	m_load_remaining(0),
 	m_next_status_id(false),
@@ -1668,6 +1669,10 @@ void ymf278b::reset()
 	m_fm.reset();
 	m_pcm.reset();
 
+	// clear both register-select latches
+	m_address = 0;
+	m_pcm_address = 0;
+
 	// next status read will return ID
 	m_next_status_id = true;
 }
@@ -1680,6 +1685,7 @@ void ymf278b::reset()
 void ymf278b::save_restore(ymfm_saved_state &state)
 {
 	state.save_restore(m_address);
+	state.save_restore(m_pcm_address);
 	state.save_restore(m_fm_pos);
 	state.save_restore(m_load_remaining);
 	state.save_restore(m_next_status_id);
@@ -1731,16 +1737,14 @@ uint8_t ymf278b::read_status()
 
 uint8_t ymf278b::read_data_pcm()
 {
-	// read from PCM
-	if (bitfield(m_address, 9) != 0)
-	{
-		uint8_t result = m_pcm.read(m_address & 0xff);
-		if ((m_address & 0xff) == 0x02)
-			result |= 0x20;
-
-		return result;
-	}
-	return 0;
+	// The YMF278B has two independent register-select latches, one for the FM part
+	// (ports 0/2) and one for the wave part (port 4), as in openMSX. Upstream ymfm
+	// shares one, so an FM access between a wave select and its data access
+	// (e.g. an interrupt handler) dropped the wave read/write.
+	uint8_t result = m_pcm.read(m_pcm_address);
+	if (m_pcm_address == 0x02)
+		result |= 0x20;
+	return result;
 }
 
 
@@ -1788,8 +1792,7 @@ void ymf278b::write_address(uint8_t data)
 
 void ymf278b::write_data(uint8_t data)
 {
-	// write to FM
-	if (bitfield(m_address, 9) == 0)
+	// write to FM (the FM latch only ever holds 0x000-0x1FF)
 	{
 		uint8_t old = m_fm.regs().new2flag();
 		m_fm.write(m_address, data);
@@ -1829,8 +1832,8 @@ void ymf278b::write_address_hi(uint8_t data)
 
 void ymf278b::write_address_pcm(uint8_t data)
 {
-	// just set the address
-	m_address = data | 0x200;
+	// just set the wave address; the FM latch is left untouched
+	m_pcm_address = data;
 }
 
 
@@ -1845,10 +1848,9 @@ void ymf278b::write_data_pcm(uint8_t data)
 	if (m_fm.regs().new2flag() == 0)
 		return;
 
-	// write to FM
-	if (bitfield(m_address, 9) != 0)
+	// write to the wave part through its own latch
 	{
-		uint8_t addr = m_address & 0xff;
+		uint8_t addr = m_pcm_address;
 		m_pcm.write(addr, data);
 
 		// writes to the waveform number cause loads to happen for "about 300usec"

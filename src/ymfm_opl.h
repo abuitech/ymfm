@@ -784,7 +784,8 @@ public:
 
 protected:
 	// internal state
-	uint16_t m_address;              // address register
+	uint16_t m_address;              // FM address register (ports 0/2)
+	uint8_t m_pcm_address;           // wave address register (port 4); separate latch on the real chip
 	uint32_t m_fm_pos;               // FM resampling position
 	uint32_t m_load_remaining;       // how many more samples until LD flag clears
 	bool m_next_status_id;           // flag to track which status ID to return
