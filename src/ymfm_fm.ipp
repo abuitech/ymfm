@@ -1312,8 +1312,10 @@ uint32_t fm_engine_base<RegisterType>::clock(uint32_t chanmask)
 	int32_t lfo_raw_pm = m_regs.clock_noise_and_lfo();
 
 	// now update the state of all the channels and operators
+	// (optionally only the ones found active by the last prepare sweep)
+	const uint32_t clockmask = m_skip_inactive ? (chanmask & m_active_channels) : chanmask;
 	for (uint32_t chnum = 0; chnum < CHANNELS; chnum++)
-		if (bitfield(chanmask, chnum))
+		if (bitfield(clockmask, chnum))
 			m_channel[chnum]->clock(m_env_counter, lfo_raw_pm);
 
 	// return the envelope counter as it is used to clock ADPCM-A

@@ -647,8 +647,10 @@ void pcm_engine::clock(uint32_t chanmask)
 	m_env_counter++;
 
 	// now update the state of all the channels and operators
+	// (optionally only the ones found active by the last prepare sweep)
+	const uint32_t clockmask = m_skip_inactive ? (chanmask & m_active_channels) : chanmask;
 	for (int chnum = 0; chnum < CHANNELS; chnum++)
-		if (bitfield(chanmask, chnum))
+		if (bitfield(clockmask, chnum))
 			m_channel[chnum]->clock(m_env_counter >> 1);
 }
 
@@ -661,6 +663,10 @@ void pcm_engine::output(output_data &output, uint32_t chanmask)
 {
 	// mask out some channels for debug purposes
 	chanmask &= debug::GLOBAL_PCM_CHANNEL_MASK;
+
+	// an inactive channel is silent (key off, fully attenuated) : skip it when requested
+	if (m_skip_inactive)
+		chanmask &= m_active_channels;
 
 	// compute the output of each channel
 	for (int chnum = 0; chnum < CHANNELS; chnum++)
