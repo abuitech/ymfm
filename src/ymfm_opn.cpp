@@ -143,26 +143,23 @@ bool opn_registers_base<IsOpnA>::write(uint16_t index, uint8_t data, uint32_t &c
 	assert(index < REGISTERS);
 
 	// writes in the 0xa0-af/0x1a0-af region are handled as latched pairs
-	// borrow unused registers 0xb8-bf/0x1b8-bf as temporary holding locations
+	// borrow unused registers 0xb8-bf as temporary holding locations
 	if ((index & 0xf0) == 0xa0)
 	{
 		if (bitfield(index, 0, 2) == 3)
 			return false;
 
 		uint32_t latchindex = 0xb8 | bitfield(index, 3);
-		if (IsOpnA)
-			latchindex |= index & 0x100;
 
 		// writes to the upper half just latch (only low 6 bits matter)
 		if (bitfield(index, 2))
-			m_regdata[latchindex] = data | 0x80;
+			m_regdata[latchindex] = data & 0x3f;
 
-		// writes to the lower half only commit if the latch is there
-		else if (bitfield(m_regdata[latchindex], 7))
+		// writes to the lower half also apply said latch
+		else
 		{
 			m_regdata[index] = data;
-			m_regdata[index | 4] = m_regdata[latchindex] & 0x3f;
-			m_regdata[latchindex] = 0;
+			m_regdata[index | 4] = m_regdata[latchindex];
 		}
 		return false;
 	}
@@ -1240,7 +1237,10 @@ void ym2608::write_data_hi(uint8_t data)
 	{
 		// 110: IRQ flag control
 		if (bitfield(data, 7))
+		{
 			m_fm.set_reset_status(0, 0xff);
+			m_adpcm_b.clear_status(adpcm_b_channel::STATUS_EOS | adpcm_b_channel::STATUS_PLAYING);
+		}
 		else
 		{
 			m_flag_control = data;
@@ -2027,6 +2027,8 @@ void ym2610::write_data(uint8_t data)
 		// 1C: EOS flag reset
 		m_flag_mask = ~data & EOS_FLAGS_MASK;
 		m_eos_status &= ~(data & EOS_FLAGS_MASK);
+		if (bitfield(data, 7))
+			m_adpcm_b.clear_status(adpcm_b_channel::STATUS_EOS);
 	}
 	else
 	{
@@ -2285,11 +2287,21 @@ void ym2612::write_address(uint8_t data)
 //  register
 //-------------------------------------------------
 
+// The YM2612 has two register banks: the first holds channels 1-3 and the
+// mode registers, the second holds channels 4-6. The address port written
+// to chooses the bank, and the chip remembers that choice: a channel or
+// operator register (30-B6 in either bank) then takes its value from either
+// data port. The mode registers (21-2B) exist only in the first bank and
+// take their value only from the first data port.
+
 void ym2612::write_data(uint8_t data)
 {
-	// ignore if paired with upper address
+	// 100-1FF: the same as a write to the upper data register
 	if (bitfield(m_address, 8))
+	{
+		write_data_hi(data);
 		return;
+	}
 
 	if (m_address == 0x2a)
 	{
@@ -2336,11 +2348,11 @@ void ym2612::write_address_hi(uint8_t data)
 
 void ym2612::write_data_hi(uint8_t data)
 {
-	// ignore if paired with upper address
-	if (!bitfield(m_address, 8))
+	// 00-2F, 100-12F: the mode registers take data from the lower port only
+	if ((m_address & 0xff) < 0x30)
 		return;
 
-	// 100-1FF: write to FM
+	// 30-FF, 130-1FF: write to FM
 	m_fm.write(m_address, data);
 
 	// mark busy for a bit
